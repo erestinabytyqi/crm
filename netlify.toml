@@ -1,0 +1,12 @@
+# Netlify builds the app from GitHub on every push.
+# Set these in Netlify > Site configuration > Environment variables:
+#   DATABASE_URL, DATABASE_URL_UNPOOLED  (from Neon)
+#   ENCRYPTION_KEY                       (long random text, keep it forever)
+#   SETUP_TOKEN                          (only needed until you've created your admin account)
+
+[build]
+  command = "npm run build:netlify"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

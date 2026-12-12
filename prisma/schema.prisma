@@ -1,0 +1,599 @@
+// Personal CRM data model.
+// Every main object has a `custom` JSON column that holds the values of
+// your own fields (defined in FieldDefinition, max 25 per object).
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"] // rhel = Netlify's servers
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection, used by the app
+  directUrl = env("DATABASE_URL_UNPOOLED") // direct connection, used for migrations
+}
+
+// ---------- Core objects ----------
+
+model Lead {
+  id           String     @id @default(cuid())
+  firstName    String
+  lastName     String
+  company      String?
+  title        String?
+  email        String?
+  phone        String?
+  source       String?
+  interestedIn String?
+  status       LeadStatus @default(NEW)
+  score        Int        @default(0)
+  description  String?
+  custom       Json       @default("{}")
+  convertedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  ownerId String?
+  owner   User?   @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  activities Activity[]
+  campaignRecipients CampaignRecipient[]
+  listMemberships    MarketingListMember[]
+
+  @@index([status])
+  @@index([ownerId])
+  @@index([email])
+}
+
+enum LeadStatus {
+  NEW
+  WORKING
+  NURTURING
+  QUALIFIED
+  DISQUALIFIED
+  CONVERTED
+}
+
+model Account {
+  id          String      @id @default(cuid())
+  name        String
+  type        AccountType @default(PROSPECT)
+  industry    String?
+  city        String?
+  country     String?
+  website     String?
+  phone       String?
+  employees   Int?
+  source      String?
+  description String?
+  custom      Json        @default("{}")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  ownerId String?
+  owner   User?   @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  contacts      Contact[]
+  opportunities Opportunity[]
+  activities    Activity[]
+
+  @@index([name])
+  @@index([ownerId])
+}
+
+enum AccountType {
+  PROSPECT
+  CUSTOMER
+  FORMER
+}
+
+model Contact {
+  id              String      @id @default(cuid())
+  firstName       String
+  lastName        String
+  title           String?
+  email           String?
+  phone           String?
+  language        String?
+  emailOptIn      Boolean     @default(true)
+  emailStatus     EmailStatus @default(VALID)
+  bouncedAt       DateTime?
+  bounceReason    String?
+  lastContactedAt DateTime?
+  lastRepliedAt   DateTime?
+  custom          Json        @default("{}")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  ownerId String?
+  owner   User?   @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  activities         Activity[]
+  opportunityRoles   OpportunityContact[]
+  campaignRecipients CampaignRecipient[]
+  listMemberships    MarketingListMember[]
+
+  @@index([email])
+  @@index([ownerId])
+  @@index([accountId])
+}
+
+enum EmailStatus {
+  VALID
+  BOUNCED
+}
+
+model Opportunity {
+  id          String   @id @default(cuid())
+  name        String
+  stage       Stage    @default(QUALIFICATION)
+  amount      Decimal  @default(0) @db.Decimal(12, 2)
+  probability Int      @default(10)
+  closeDate   DateTime?
+  service     String?
+  nextStep    String?
+  description String?
+  custom      Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  ownerId String?
+  owner   User?   @relation("OpportunityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  contacts   OpportunityContact[]
+  activities Activity[]
+
+  @@index([stage])
+  @@index([ownerId])
+  @@index([accountId])
+}
+
+enum Stage {
+  QUALIFICATION
+  CONTACTED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+model OpportunityContact {
+  opportunityId String
+  contactId     String
+  role          String @default("Influencer")
+
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, contactId])
+}
+
+// ---------- Activity (emails, calls, meetings, notes) ----------
+
+model Activity {
+  id          String            @id @default(cuid())
+  type        ActivityType
+  direction   EmailDirection?
+  subject     String
+  description String?
+  body        String?
+  status      ActivityStatus?
+  fromAddress String?
+  toAddress   String?
+  messageId   String?           @unique // email Message-ID, avoids double logging
+  occurredAt  DateTime          @default(now())
+  createdAt   DateTime          @default(now())
+
+  leadId        String?
+  accountId     String?
+  contactId     String?
+  opportunityId String?
+  campaignId    String?
+
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  account     Account?     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  comments    ActivityComment[]
+
+  @@index([leadId, occurredAt])
+  @@index([accountId, occurredAt])
+  @@index([contactId, occurredAt])
+  @@index([opportunityId, occurredAt])
+}
+
+enum ActivityType {
+  EMAIL
+  CALL
+  MEETING
+  NOTE
+}
+
+enum EmailDirection {
+  SENT
+  RECEIVED
+}
+
+enum ActivityStatus {
+  SENT
+  OPENED
+  REPLIED
+  BOUNCED
+}
+
+// ---------- Campaigns ----------
+
+model Campaign {
+  id          String         @id @default(cuid())
+  name        String
+  audience    String?
+  description String?
+  status      CampaignStatus @default(DRAFT)
+  startsAt    DateTime?
+  typeId      String?
+  type        CampaignType?  @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  ownerId     String?
+  owner       User?          @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  lists       CampaignList[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  steps      CampaignStep[]
+  recipients CampaignRecipient[]
+  activities Activity[]
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model CampaignStep {
+  id         String   @id @default(cuid())
+  campaignId String
+  order      Int
+  subject    String
+  body       String
+  waitDays   Int      @default(0)
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, order])
+}
+
+model CampaignRecipient {
+  id         String          @id @default(cuid())
+  campaignId String
+  contactId  String?
+  leadId     String?
+  status     RecipientStatus @default(PENDING)
+  repliedAt  DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact  Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  lead     Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, status])
+}
+
+enum RecipientStatus {
+  PENDING
+  SENT
+  OPENED
+  REPLIED
+  BOUNCED
+}
+
+// ---------- Customisation ----------
+
+/// One of your own fields. Max 25 custom fields per object (checked in code).
+model FieldDefinition {
+  id         String    @id @default(cuid())
+  object     ObjectKey
+  key        String // stored in the record's `custom` JSON under this key
+  label      String
+  type       FieldType
+  options    Json      @default("[]") // picklist values
+  required   Boolean   @default(false)
+  reportable Boolean   @default(true)
+  position   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@unique([object, key])
+}
+
+enum ObjectKey {
+  LEAD
+  ACCOUNT
+  CONTACT
+  OPPORTUNITY
+  CAMPAIGN
+}
+
+enum FieldType {
+  TEXT
+  LONG_TEXT
+  NUMBER
+  CURRENCY
+  DATE
+  PICKLIST
+  MULTI_SELECT
+  CHECKBOX
+  EMAIL
+  PHONE
+  URL
+}
+
+/// Saved list views: name, filters and columns per object.
+model ListView {
+  id        String    @id @default(cuid())
+  object    ObjectKey
+  name      String
+  filters   Json      @default("[]") // [{ field, op, value }]
+  columns   Json      @default("[]") // ["name", "status", ...]
+  createdAt DateTime  @default(now())
+}
+
+/// Page layout per object: tabs -> sections -> field keys (drag & drop editor).
+model PageLayout {
+  object    ObjectKey @id
+  layout    Json // { tabs: [{ name, sections: [{ title, columns, fields: [] }] }] }
+  updatedAt DateTime  @updatedAt
+}
+
+model Report {
+  id        String    @id @default(cuid())
+  name      String
+  object    ObjectKey
+  columns   Json      @default("[]")
+  filters   Json      @default("[]")
+  groupBy   String?
+  chart     String    @default("bar")
+  folder    String    @default("My reports")
+  shared    Boolean   @default(false) // visible to everyone (data still filtered by each person's access)
+  ownerId   String?
+  owner     User?     @relation("ReportOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Dashboard {
+  id        String   @id @default(cuid())
+  name      String
+  widgets   Json     @default("[]") // [{ reportId?, kind, x, y, w, h }]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------- Connections (phase 2: Gmail / Outlook / Calendar sync) ----------
+
+model MailboxConnection {
+  id           String   @id @default(cuid())
+  provider     String // "google" | "microsoft" | "imap"
+  email        String   @unique
+  accessToken  String?
+  refreshToken String?
+  syncCursor   String?
+  lastSyncedAt DateTime?
+  createdAt    DateTime @default(now())
+}
+
+model CalendarEvent {
+  id            String   @id @default(cuid())
+  title         String
+  description   String?
+  type          ActivityType @default(MEETING)
+  startsAt      DateTime
+  endsAt        DateTime
+  location      String?
+  externalId    String?  @unique
+  contactId     String?
+  accountId     String?
+  opportunityId String?
+  createdAt     DateTime @default(now())
+
+  @@index([startsAt])
+}
+
+/// Simple key/value settings: profile, business details, formats.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+
+// ---------- Users, hierarchy, permissions, security ----------
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  active         Boolean   @default(true)
+  totpSecret     String? // encrypted with ENCRYPTION_KEY
+  totpEnabled    Boolean   @default(false)
+  failedLogins   Int       @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  mustChangePassword Boolean @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  roleId String?
+  role   Role?   @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  permissionSets UserPermissionSet[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  comments       ActivityComment[]
+  notifications  Notification[]
+  campaigns      Campaign[]      @relation("CampaignOwner")
+  marketingLists MarketingList[] @relation("ListOwner")
+  reports        Report[]        @relation("ReportOwner")
+
+  leads         Lead[]        @relation("LeadOwner")
+  accounts      Account[]     @relation("AccountOwner")
+  contacts      Contact[]     @relation("ContactOwner")
+  opportunities Opportunity[] @relation("OpportunityOwner")
+
+  @@index([roleId])
+}
+
+/// A box in the hierarchy. People in a role see, edit and manage everything below it.
+model Role {
+  id       String  @id @default(cuid())
+  name     String
+  position Int     @default(0)
+  parentId String?
+  parent   Role?   @relation("RoleTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Role[]  @relation("RoleTree")
+  users    User[]
+  createdAt DateTime @default(now())
+}
+
+/// What a person may do. A user can have several sets; their rights add up.
+model PermissionSet {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  description    String?
+  objects        Json     @default("{}") // { LEAD: { read, create, edit, delete }, ... }
+  viewAllData    Boolean  @default(false)
+  manageUsers    Boolean  @default(false)
+  manageSettings Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users UserPermissionSet[]
+}
+
+model UserPermissionSet {
+  userId          String
+  permissionSetId String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionSet   PermissionSet @relation(fields: [permissionSetId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionSetId])
+}
+
+/// Signed-in browsers. The cookie holds a random token; only its hash is stored.
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  verified  Boolean  @default(false) // false until the two-step code is entered
+  codeAttempts Int   @default(0)
+  expiresAt DateTime
+  userAgent String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String // "login", "login_failed", "user.create", "role.move", ...
+  detail    String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+
+// ---------- Comments on activities, with @mentions ----------
+
+model ActivityComment {
+  id               String   @id @default(cuid())
+  activityId       String
+  authorId         String
+  body             String
+  mentionedUserIds String[] @default([])
+  createdAt        DateTime @default(now())
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([activityId, createdAt])
+}
+
+/// "Arta tagged you on an activity": shown under the bell in the top bar.
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  message   String
+  href      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+
+// ---------- Marketing lists and campaign types ----------
+
+/// A named group of contacts OR leads, used as a campaign's audience.
+model MarketingList {
+  id          String       @id @default(cuid())
+  name        String
+  kind        ListKind
+  description String?
+  ownerId     String?
+  owner       User?        @relation("ListOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  members   MarketingListMember[]
+  campaigns CampaignList[]
+}
+
+enum ListKind {
+  CONTACT
+  LEAD
+}
+
+model MarketingListMember {
+  id        String   @id @default(cuid())
+  listId    String
+  contactId String?
+  leadId    String?
+  addedAt   DateTime @default(now())
+
+  list    MarketingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  contact Contact?      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  lead    Lead?         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, contactId])
+  @@unique([listId, leadId])
+}
+
+model CampaignList {
+  campaignId String
+  listId     String
+  campaign   Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  list       MarketingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, listId])
+}
+
+/// The choices for a campaign's type, managed in Settings › Campaign types.
+model CampaignType {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  color     String     @default("indigo")
+  active    Boolean    @default(true)
+  position  Int        @default(0)
+  campaigns Campaign[]
+}

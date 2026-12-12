@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+body {
+  background: #f7f8fa;
+  color: #111827;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { background-position: -400px 0; }
+  to { background-position: 400px 0; }
+}
+
+/* Every page fades up when you open it (see app/(crm)/template.tsx). */
+.animate-page { animation: fade-up 0.32s var(--ease-out-soft) both; }
+.animate-page > * { animation: fade-up 0.38s var(--ease-out-soft) both; }
+.animate-page > *:nth-child(2) { animation-delay: 40ms; }
+.animate-page > *:nth-child(3) { animation-delay: 80ms; }
+.animate-page > *:nth-child(4) { animation-delay: 120ms; }
+.animate-page > *:nth-child(n + 5) { animation-delay: 160ms; }
+
+.animate-in { animation: fade-up 0.3s var(--ease-out-soft) both; }
+
+/* Buttons and links: smooth colour changes and a small press. */
+a, button, input, select, textarea {
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+}
+button:not(:disabled):active { transform: scale(0.97); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 3px #e0e7ff; border-color: #818cf8; outline: none; }
+
+/* Cards that lift a little on hover. */
+.lift { transition: transform 0.18s var(--ease-out-soft), box-shadow 0.18s ease, border-color 0.18s ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 8px 24px -12px rgba(17, 24, 39, 0.25); }
+
+/* Loading placeholders. */
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eef0f3 0, #f7f8fa 160px, #eef0f3 320px);
+  background-size: 800px 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+/* Pop-up windows (native <dialog>). */
+/* Tailwind resets every margin to 0, which pushes <dialog> to the top-left corner: centre it again. */
+dialog.crm-modal { position: fixed; inset: 0; margin: auto; padding: 0; border: none; background: transparent; width: fit-content; height: fit-content; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); overflow: visible; }
+dialog.crm-modal[open] { animation: pop-in 0.24s var(--ease-out-soft) both; }
+dialog.crm-modal.closing { animation: pop-out 0.16s ease both; }
+dialog.crm-modal::backdrop { background: rgba(17, 24, 39, 0.45); backdrop-filter: blur(2px); animation: fade-in 0.2s ease both; }
+dialog.crm-modal.closing::backdrop { animation: fade-in 0.16s ease reverse both; }
+
+.toast { animation: slide-in-right 0.28s var(--ease-out-soft) both; }
+
+/* ---------- Data tables ---------- */
+.crm-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.crm-table th { font-size: 12px; font-weight: 600; color: #6b7280; text-align: left; padding: 10px 16px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; }
+.crm-table td { font-size: 14px; padding: 12px 16px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; transition: background-color 0.15s ease; }
+.crm-table tbody tr:last-child td { border-bottom: none; }
+.crm-table tbody tr:hover td { background: #f5f7ff; }
+.crm-table tbody tr { animation: fade-up 0.3s var(--ease-out-soft) both; }
+.crm-table tbody tr:nth-child(2) { animation-delay: 25ms; }
+.crm-table tbody tr:nth-child(3) { animation-delay: 50ms; }
+.crm-table tbody tr:nth-child(4) { animation-delay: 75ms; }
+.crm-table tbody tr:nth-child(5) { animation-delay: 100ms; }
+.crm-table tbody tr:nth-child(6) { animation-delay: 125ms; }
+.crm-table tbody tr:nth-child(7) { animation-delay: 150ms; }
+.crm-table tbody tr:nth-child(n + 8) { animation-delay: 175ms; }
+
+/* People who prefer less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
