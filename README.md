@@ -95,12 +95,51 @@ so adding a field never needs a database migration.
 - Dashboard with live numbers, campaign list with results
 - Settings: account details, **Objects & fields** (create/delete custom fields, 25 limit)
 
-## Next build steps (phase 2)
+## Email (Spacemail)
 
-1. Gmail / Outlook connection (OAuth) and automatic email logging + bounce detection
-   (the tables `MailboxConnection` and `Activity.messageId` are ready)
-2. AI campaigns: write steps with AI, send from your mailbox, track replies
-3. Calendar screen + Google/Outlook calendar sync (`CalendarEvent`)
-4. Report builder and dashboards (`Report`, `Dashboard`)
-5. Drag-and-drop page layout editor with record tabs (`PageLayout`)
-6. Sign-in, if the CRM will run on a server instead of only your computer
+- Settings › Email & calendar › **Connect Spacemail**: each person connects their own
+  mailbox (IMAP `mail.spacemail.com:993`, SMTP `mail.spacemail.com:465`). The password is
+  stored encrypted with `ENCRYPTION_KEY`.
+- **Send email** on a contact or lead: sent from your mailbox, copied to Sent, logged in Activity.
+- **Sync now** reads new inbox and Sent emails (first time: last 30 days) and logs the ones
+  from/to contacts and leads. Bounce messages flag the contact as bounced.
+- Code: `src/lib/mail.ts` (IMAP/SMTP), `src/lib/mail-actions.ts`, `src/components/MailForms.tsx`.
+
+## Deleting
+
+- Tick rows in any list (leads, accounts, contacts, opportunities, campaigns, lists, reports)
+  and click **Delete selected**. Every delete asks for confirmation.
+- Activities can be deleted from the opened activity; comments by their author.
+- `npm run db:wipe -- --yes` empties all business records (keeps users and settings).
+
+## Reports
+
+- **New report** › pick the main object (leads, accounts, contacts, opportunities) and add related
+  objects: the account, plus one list (contacts, opportunities or activities), each "with or
+  without" or "only with". That's the report type, like Salesforce custom report types.
+- The report page shows results only; **Edit report** opens the builder with a live preview:
+  columns (drag to reorder), filters with AND/OR, value pickers and relative dates
+  ("this month", "last 30 days"), grouping (dates by day/week/month/quarter/year),
+  sum/average/lowest/highest, sorting, and bar / pie / line charts.
+- Shared reports can't be edited by others, but **Save a copy** works for everyone.
+- Code: `src/lib/report-types.ts` (definitions), `src/lib/reports.ts` (engine),
+  `src/components/ReportForms.tsx` (builder), `src/components/ReportChart.tsx` (charts).
+
+## Calendar
+
+- Week and month view; click an empty slot to add, drag to move, drag the bottom edge to resize.
+- Events link to a lead, contact, account or opportunity and appear in its Activity.
+  "Schedule" on a record page opens a new event linked to it.
+- Invitations: tick "Send calendar invitations" and attendees get a normal calendar invite
+  from your Spacemail mailbox; moves and deletes can send updates or cancellations.
+- Two-way sync with your Spacemail calendar (CalDAV, `caldav.spacemail.com`, same login as the
+  mailbox). Runs when you open the calendar (at most every 5 minutes) or with "Sync".
+  Repeating Spacemail events show here but are changed in Spacemail.
+- Code: `src/lib/calendar.ts`, `src/lib/calendar-actions.ts`, `src/components/Calendar.tsx`.
+
+## Next build steps
+
+1. Automatic background email sync (now: “Sync now” button)
+2. AI campaigns: write steps with AI, send the sequence from your mailbox
+3. Dashboards made of saved reports (`Dashboard`)
+4. Drag-and-drop page layout editor with record tabs (`PageLayout`)

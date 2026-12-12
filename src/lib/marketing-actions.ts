@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { CampaignStatus } from "@prisma/client";
 import { db } from "./db";
 import { audit } from "./auth";
-import { assertCan, Forbidden, ownerFilter, reachesOwner, requireAccess, type Access } from "./permissions";
+import { assertCan, can, Forbidden, ownerFilter, reachesOwner, requireAccess, type Access } from "./permissions";
 
 export type MState = { error?: string; ok?: boolean; message?: string };
 
@@ -269,4 +269,24 @@ export async function deleteCampaignType(id: string) {
   if (used) await db.campaignType.update({ where: { id }, data: { active: false } }); // keep history, hide it
   else await db.campaignType.delete({ where: { id } });
   revalidatePath("/settings/campaign-types");
+}
+
+// ---------- Bulk delete (from the list pages) ----------
+
+export async function deleteMarketingLists(ids: string[]): Promise<{ error?: string; count?: number }> {
+  const access = await requireAccess();
+  if (!can(access, "CAMPAIGN", "delete")) return { error: "You don't have permission to delete lists." };
+  const { count } = await db.marketingList.deleteMany({ where: { id: { in: ids.slice(0, 1000) }, ...ownerFilter(access) } });
+  await audit(access.userId, "list.bulkDelete", `${count} lists`);
+  revalidatePath("/lists");
+  return { count };
+}
+
+export async function deleteCampaigns(ids: string[]): Promise<{ error?: string; count?: number }> {
+  const access = await requireAccess();
+  if (!can(access, "CAMPAIGN", "delete")) return { error: "You don't have permission to delete campaigns." };
+  const { count } = await db.campaign.deleteMany({ where: { id: { in: ids.slice(0, 1000) }, ...ownerFilter(access) } });
+  await audit(access.userId, "campaign.bulkDelete", `${count} campaigns`);
+  revalidatePath("/campaigns");
+  return { count };
 }

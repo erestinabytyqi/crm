@@ -8,6 +8,7 @@ import { date } from "@/lib/format";
 import { TYPE_COLOR } from "@/lib/marketing-queries";
 import { StatusChip, type Column } from "@/lib/objects";
 import { can, ownerFilter, requireAccess } from "@/lib/permissions";
+import { deleteCampaigns } from "@/lib/marketing-actions";
 
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ status?: string; type?: string }> }) {
   const { status, type } = await searchParams;
@@ -50,7 +51,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="AI campaigns" subtitle="Email campaigns to your contact and lead lists. Sending from your mailbox comes with the Gmail connection.">
+      <PageHeader title="AI campaigns" subtitle="Email campaigns to your contact and lead lists. Campaign sending comes next; one-to-one emails already go out from your mailbox.">
         {can(access, "CAMPAIGN", "create") && <LinkButton href="/campaigns/new" primary scroll={false}>+ New campaign</LinkButton>}
       </PageHeader>
       <MarketingTabs />
@@ -67,7 +68,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         {pill(!type, qs({ type: undefined }), "All types")}
         {types.filter((t) => t.active).map((t) => pill(type === t.id, qs({ type: t.id }), t.name))}
       </div>
-      <DataTable columns={columns} rows={rows} empty="No campaigns yet." />
+      <DataTable columns={columns} rows={rows} empty="No campaigns yet." select={can(access, "CAMPAIGN", "delete") ? { id: "campaigns", noun: "campaign", onDelete: deleteCampaigns } : undefined} />
     </>
   );
 }

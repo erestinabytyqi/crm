@@ -22,7 +22,7 @@ export type NewActivity = {
 
 /**
  * The single entry point for logging activity: used by the "Log activity"
- * form now, and by Gmail / Outlook sync later. It also keeps the contact's
+ * form now, and by the mailbox sync. It also keeps the contact's
  * "last contacted", "last reply" and bounce flag up to date.
  */
 export async function recordActivity(input: NewActivity) {

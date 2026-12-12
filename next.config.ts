@@ -10,7 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["bcryptjs"],
+  serverExternalPackages: ["bcryptjs", "imapflow", "mailparser", "nodemailer", "tsdav", "ical.js"],
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },

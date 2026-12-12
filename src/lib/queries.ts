@@ -147,8 +147,9 @@ export function listViews(object: ObjectKey) {
   return db.listView.findMany({ where: { object }, orderBy: { name: "asc" } });
 }
 
-export async function mailboxConnected() {
-  return (await db.mailboxConnection.count()) > 0;
+/** The signed-in person's own mailbox, if connected. */
+export async function myMailbox(userId: string) {
+  return db.mailboxConnection.findUnique({ where: { userId }, select: { email: true, lastSyncedAt: true, lastError: true } });
 }
 
 /** Active coworkers, for tagging in comments. */

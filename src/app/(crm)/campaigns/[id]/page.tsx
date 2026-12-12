@@ -5,6 +5,7 @@ import { ModalButton } from "@/components/Modal";
 import { TrackRecord } from "@/components/OpenRecords";
 import { Card, Chip, Field, Tile, Tiles, btnPrimary, btnSecondary } from "@/components/ui";
 import { deleteCampaign } from "@/lib/marketing-actions";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { campaignFormOptions, TYPE_COLOR } from "@/lib/marketing-queries";
 import { db } from "@/lib/db";
 import { date, fullName } from "@/lib/format";
@@ -55,7 +56,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <div className="flex flex-wrap items-center gap-2.5">
             {canEdit && <StatusSelect id={id} status={c.status} />}
             {canEdit && !editing && <Link href={`/campaigns/${id}?edit=1`} scroll={false} className={btnSecondary}>Edit</Link>}
-            {can(access, "CAMPAIGN", "delete") && <form action={deleteCampaign.bind(null, id)}><button className={btnSecondary}>Delete</button></form>}
+            {can(access, "CAMPAIGN", "delete") && <ConfirmDelete action={deleteCampaign.bind(null, id)} what={c.name} className={btnSecondary} />}
           </div>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4 border-t border-gray-100 pt-4">

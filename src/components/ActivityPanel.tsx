@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { mailboxConnected } from "@/lib/queries";
+import { myMailbox } from "@/lib/queries";
+import { ago } from "@/lib/format";
+import { SyncButton } from "./MailForms";
 import { ActivityFeed, type FeedItem } from "./ActivityFeed";
 import { LogActivityForm } from "./LogActivityForm";
 
@@ -15,15 +17,18 @@ type Props = {
 };
 
 export async function ActivityPanel({ slug, recordId, items, total, canLog, users, currentUserId, openActivityId }: Props) {
-  const connected = await mailboxConnected();
+  const mailbox = await myMailbox(currentUserId);
   return (
     <section aria-label="Activity" className="flex flex-col gap-3.5 rounded-xl border border-gray-200 bg-white p-5">
       <h2 className="text-base font-semibold">Activity</h2>
-      {connected ? (
+      {mailbox ? (
         <div className="flex items-center gap-2.5 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[13px] text-green-800">
           <span className="h-2 w-2 rounded-full bg-green-600" />
-          <strong className="flex-1">Mailbox connected</strong>
-          <Link href="/settings/email" className="font-semibold">Settings</Link>
+          <span className="flex-1">
+            <strong>{mailbox.email}</strong>
+            <span className="text-green-700"> · {mailbox.lastSyncedAt ? `synced ${ago(mailbox.lastSyncedAt)}` : "not synced yet"}</span>
+          </span>
+          <SyncButton className="font-semibold text-green-800 hover:text-green-950 disabled:opacity-60" />
         </div>
       ) : (
         <div className="flex items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-[13px] text-gray-700">
@@ -41,7 +46,7 @@ export async function ActivityPanel({ slug, recordId, items, total, canLog, user
           </Link>
         )}
       </div>
-      <ActivityFeed items={items} recordHref={`/${slug}/${recordId}`} users={users} currentUserId={currentUserId} initialOpenId={openActivityId} />
+      <ActivityFeed items={items} recordHref={`/${slug}/${recordId}`} users={users} currentUserId={currentUserId} initialOpenId={openActivityId} canDelete={canLog} />
     </section>
   );
 }

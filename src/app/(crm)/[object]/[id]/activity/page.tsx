@@ -5,7 +5,7 @@ import { TrackRecord } from "@/components/OpenRecords";
 import { PageHeader } from "@/components/ui";
 import { toFeedItem } from "@/lib/feed";
 import { getObject } from "@/lib/objects";
-import { requireAccess } from "@/lib/permissions";
+import { can, requireAccess } from "@/lib/permissions";
 import { coworkers, getActivities, getRecord } from "@/lib/queries";
 
 // Every activity for one record, newest first. Click one to open it.
@@ -27,7 +27,7 @@ export default async function AllActivityPage({ params }: { params: Promise<{ ob
       </div>
       <PageHeader title="All activity" subtitle={`${total} ${total === 1 ? "activity" : "activities"} for ${title}`} />
       <section className="max-w-[900px] rounded-xl border border-gray-200 bg-white p-5">
-        <ActivityFeed items={items.map((a) => toFeedItem(a, access.userId))} recordHref={`/${cfg.slug}/${id}`} users={users} currentUserId={access.userId} />
+        <ActivityFeed items={items.map((a) => toFeedItem(a, access.userId))} recordHref={`/${cfg.slug}/${id}`} users={users} currentUserId={access.userId} canDelete={can(access, cfg.key, "edit")} />
       </section>
     </>
   );

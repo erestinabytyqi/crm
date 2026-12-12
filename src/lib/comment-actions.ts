@@ -68,7 +68,7 @@ export async function addComment(activityId: string, recordHref: string, body: s
 export async function deleteComment(commentId: string, recordHref: string): Promise<CommentState> {
   const access = await requireAccess();
   const c = await db.activityComment.findUnique({ where: { id: commentId } });
-  if (!c || c.authorId !== access.userId) return { error: "You can only delete your own comments." };
+  if (!c || (c.authorId !== access.userId && !access.manageUsers)) return { error: "You can only delete your own comments." };
   await db.activityComment.delete({ where: { id: commentId } });
   if (RECORD_HREF.test(recordHref)) {
     revalidatePath(recordHref);
@@ -87,4 +87,32 @@ export async function markAllNotificationsRead() {
   const access = await requireAccess();
   await db.notification.updateMany({ where: { userId: access.userId, read: false }, data: { read: true } });
   revalidatePath("/", "layout");
+}
+
+/** Delete a logged activity (and its comments). Needs edit rights on a record it belongs to. */
+export async function deleteActivity(activityId: string, recordHref: string): Promise<CommentState> {
+  const access = await requireAccess();
+  const a = await db.activity.findUnique({
+    where: { id: activityId },
+    select: {
+      lead: { select: { ownerId: true } },
+      contact: { select: { ownerId: true } },
+      account: { select: { ownerId: true } },
+      opportunity: { select: { ownerId: true } },
+    },
+  });
+  if (!a) return { error: "This activity no longer exists." };
+  const allowed =
+    (a.lead && can(access, "LEAD", "edit") && reachesOwner(access, a.lead.ownerId)) ||
+    (a.contact && can(access, "CONTACT", "edit") && reachesOwner(access, a.contact.ownerId)) ||
+    (a.account && can(access, "ACCOUNT", "edit") && reachesOwner(access, a.account.ownerId)) ||
+    (a.opportunity && can(access, "OPPORTUNITY", "edit") && reachesOwner(access, a.opportunity.ownerId));
+  if (!allowed) return { error: "You can't delete this activity." };
+  await db.activity.delete({ where: { id: activityId } });
+  await db.auditLog.create({ data: { userId: access.userId, action: "activity.delete", detail: activityId } }).catch(() => {});
+  if (RECORD_HREF.test(recordHref)) {
+    revalidatePath(recordHref);
+    revalidatePath(`${recordHref}/activity`);
+  }
+  return { ok: true };
 }

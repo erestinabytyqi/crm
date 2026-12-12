@@ -39,6 +39,7 @@ model Lead {
   activities Activity[]
   campaignRecipients CampaignRecipient[]
   listMemberships    MarketingListMember[]
+  events             CalendarEvent[]
 
   @@index([status])
   @@index([ownerId])
@@ -76,6 +77,7 @@ model Account {
   contacts      Contact[]
   opportunities Opportunity[]
   activities    Activity[]
+  events        CalendarEvent[]
 
   @@index([name])
   @@index([ownerId])
@@ -115,6 +117,7 @@ model Contact {
   opportunityRoles   OpportunityContact[]
   campaignRecipients CampaignRecipient[]
   listMemberships    MarketingListMember[]
+  events             CalendarEvent[]
 
   @@index([email])
   @@index([ownerId])
@@ -148,6 +151,7 @@ model Opportunity {
 
   contacts   OpportunityContact[]
   activities Activity[]
+  events     CalendarEvent[]
 
   @@index([stage])
   @@index([ownerId])
@@ -202,6 +206,7 @@ model Activity {
   opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   comments    ActivityComment[]
+  event       CalendarEvent?
 
   @@index([leadId, occurredAt])
   @@index([accountId, occurredAt])
@@ -357,7 +362,13 @@ model Report {
   columns   Json      @default("[]")
   filters   Json      @default("[]")
   groupBy   String?
-  chart     String    @default("bar")
+  chart     String    @default("bar") // bar | pie | line | table
+  related   Json      @default("[]")  // [{ rel: "account"|"contacts"|"opportunities"|"activities", mode: "with"|"optional" }]
+  logic     String    @default("all") // filters: "all" must match or "any" may match
+  sortBy    String?
+  sortDir   String    @default("asc")
+  summary   Json      @default("{}")  // { field, fn: "sum"|"avg"|"min"|"max" }
+  dateBucket String?                  // group dates by "day"|"week"|"month"|"quarter"|"year"
   folder    String    @default("My reports")
   shared    Boolean   @default(false) // visible to everyone (data still filtered by each person's access)
   ownerId   String?
@@ -378,13 +389,32 @@ model Dashboard {
 
 model MailboxConnection {
   id           String   @id @default(cuid())
-  provider     String // "google" | "microsoft" | "imap"
+  provider     String // "spacemail" | "imap" | "google" | "microsoft"
   email        String   @unique
   accessToken  String?
   refreshToken String?
   syncCursor   String?
   lastSyncedAt DateTime?
   createdAt    DateTime @default(now())
+
+  // IMAP / SMTP mailboxes (Spacemail). The password is encrypted with ENCRYPTION_KEY.
+  userId       String?  @unique
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String?
+  imapHost     String?
+  imapPort     Int?
+  smtpHost     String?
+  smtpPort     Int?
+  username     String?
+  passwordEnc  String?
+  inboxUid     Int?     // last inbox message already read
+  inboxValidity String? // IMAP UIDVALIDITY, resets the cursor if the server renumbers
+  sentUid      Int?
+  sentValidity String?
+  lastError    String?
+  caldavUrl    String? // the Spacemail calendar this mailbox syncs with
+  calendarSyncedAt DateTime?
+  calendarError String?
 }
 
 model CalendarEvent {
@@ -394,14 +424,34 @@ model CalendarEvent {
   type          ActivityType @default(MEETING)
   startsAt      DateTime
   endsAt        DateTime
+  allDay        Boolean  @default(false)
   location      String?
-  externalId    String?  @unique
-  contactId     String?
-  accountId     String?
-  opportunityId String?
+  externalId    String?  // iCalendar UID (shared with Spacemail and invites)
+  attendees     Json     @default("[]") // [{ email, name? }]
+  sequence      Int      @default(0)    // bumps on every change, so invite updates replace the old one
+  invitedAt     DateTime?
+  recurring     Boolean  @default(false) // an occurrence of a repeating Spacemail event (edit it in Spacemail)
+  caldavHref    String?
+  caldavEtag    String?
   createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 
+  ownerId       String?
+  owner         User?        @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  leadId        String?
+  lead          Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contactId     String?
+  contact       Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  accountId     String?
+  account       Account?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  activityId    String?      @unique
+  activity      Activity?    @relation(fields: [activityId], references: [id], onDelete: SetNull)
+
+  @@unique([ownerId, externalId])
   @@index([startsAt])
+  @@index([ownerId, startsAt])
 }
 
 /// Simple key/value settings: profile, business details, formats.
@@ -445,6 +495,9 @@ model User {
   accounts      Account[]     @relation("AccountOwner")
   contacts      Contact[]     @relation("ContactOwner")
   opportunities Opportunity[] @relation("OpportunityOwner")
+
+  events        CalendarEvent[] @relation("EventOwner")
+  mailbox       MailboxConnection?
 
   @@index([roleId])
 }

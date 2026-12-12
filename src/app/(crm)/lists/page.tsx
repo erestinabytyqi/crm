@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ago } from "@/lib/format";
 import type { Column } from "@/lib/objects";
 import { can, ownerFilter, requireAccess } from "@/lib/permissions";
+import { deleteMarketingLists } from "@/lib/marketing-actions";
 
 export default async function ListsPage({ searchParams }: { searchParams: Promise<{ kind?: string; q?: string }> }) {
   const { kind, q } = await searchParams;
@@ -51,7 +52,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           <input id="list-q" name="q" defaultValue={q} placeholder="Search lists…" className="h-9 w-60 rounded-lg border border-gray-200 bg-white px-3 text-sm" />
         </form>
       </div>
-      <DataTable columns={columns} rows={lists} empty="No lists yet. Create one to group contacts or leads for a campaign." />
+      <DataTable columns={columns} rows={lists} select={can(access, "CAMPAIGN", "delete") ? { id: "lists", noun: "list", onDelete: deleteMarketingLists } : undefined} empty="No lists yet. Create one to group contacts or leads for a campaign." />
     </>
   );
 }

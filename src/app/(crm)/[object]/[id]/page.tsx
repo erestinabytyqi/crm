@@ -15,6 +15,9 @@ import { RecordForm } from "@/components/RecordForm";
 import { saveRecord } from "@/lib/actions";
 import { can, requireAccess } from "@/lib/permissions";
 import { deleteRecord } from "@/lib/actions";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { SendEmailButton } from "@/components/MailForms";
+import { myMailbox } from "@/lib/queries";
 
 type Props = { params: Promise<{ object: string; id: string }>; searchParams: Promise<{ edit?: string; activity?: string }> };
 
@@ -33,6 +36,7 @@ export default async function RecordPage({ params, searchParams }: Props) {
   const [defs, { items: activities, total: activityTotal }, users] = await Promise.all([customFields(cfg.key), getActivities(cfg, id), coworkers()]);
   const canEdit = can(access, cfg.key, "edit");
   const editing = canEdit && edit === "1";
+  const mailbox = (cfg.model === "contact" || cfg.model === "lead") && canEdit ? await myMailbox(access.userId) : null;
   const [accounts, owners] = editing ? await Promise.all([accountOptions(access), ownerOptions(access)]) : [[], []];
 
   const title = cfg.title(row);
@@ -58,15 +62,19 @@ export default async function RecordPage({ params, searchParams }: Props) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            {mailbox && row.email && row.emailStatus !== "BOUNCED" && (
+              <SendEmailButton slug={cfg.slug as "contacts" | "leads"} recordId={id} to={String(row.email)} name={title} />
+            )}
+            {canEdit && !editing && (
+              <Link href={`/calendar?new=${cfg.slug}:${id}`} className={btnSecondary}>Schedule</Link>
+            )}
             {canEdit && !editing && (
               <Link href={`/${cfg.slug}/${id}?edit=1`} scroll={false} className={btnSecondary}>
                 Edit
               </Link>
             )}
             {can(access, cfg.key, "delete") && (
-              <form action={deleteRecord.bind(null, cfg.slug, id)}>
-                <button className={btnSecondary}>Delete</button>
-              </form>
+              <ConfirmDelete action={deleteRecord.bind(null, cfg.slug, id)} what={title} className={btnSecondary} />
             )}
             {canEdit && cfg.model === "lead" && row.status !== "CONVERTED" && (
               <form action={convertLead.bind(null, id)}>

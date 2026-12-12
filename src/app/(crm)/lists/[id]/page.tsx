@@ -5,6 +5,7 @@ import { ModalButton } from "@/components/Modal";
 import { TrackRecord } from "@/components/OpenRecords";
 import { Chip, Field, btnPrimary, btnSecondary } from "@/components/ui";
 import { deleteMarketingList } from "@/lib/marketing-actions";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { db } from "@/lib/db";
 import { ago, fullName } from "@/lib/format";
 import { can, ownerFilter, reachesOwner, requireAccess } from "@/lib/permissions";
@@ -62,7 +63,7 @@ export default async function ListDetailPage({ params }: { params: Promise<{ id:
               </ModalButton>
             )}
             {can(access, "CAMPAIGN", "delete") && (
-              <form action={deleteMarketingList.bind(null, id)}><button className={btnSecondary}>Delete list</button></form>
+              <ConfirmDelete action={deleteMarketingList.bind(null, id)} what={list.name} label="Delete list" className={btnSecondary} />
             )}
           </div>
         </div>

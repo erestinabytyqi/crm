@@ -10,7 +10,7 @@ import { audit } from "./auth";
 import { FormError, parseCustomFields, parseStandardFields, slugKey } from "./forms";
 import { MAX_CUSTOM_FIELDS } from "./limits";
 import { getObject, SLUG_BY_KEY, type ObjectConfig, type Row } from "./objects";
-import { assertCan, Forbidden, reachesOwner, requireAccess, type Access } from "./permissions";
+import { assertCan, can, Forbidden, ownerFilter, reachesOwner, requireAccess, type Access } from "./permissions";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -76,6 +76,20 @@ export async function deleteRecord(slug: string, id: string) {
   await audit(access.userId, `${cfg.model}.delete`, id);
   revalidatePath(`/${slug}`);
   redirect(`/${slug}`);
+}
+
+/** Bulk delete from a list view: only records this person can reach are deleted. */
+export async function deleteRecords(slug: string, ids: string[]): Promise<{ error?: string; count?: number }> {
+  const cfg = getObject(slug);
+  if (!cfg) return { error: "Unknown object" };
+  const access = await requireAccess();
+  if (!can(access, cfg.key, "delete")) return { error: `You don't have permission to delete ${cfg.label.toLowerCase()}.` };
+  const clean = [...new Set(ids.map(String))].slice(0, 1000);
+  const { count } = await model(cfg).deleteMany({ where: { id: { in: clean }, ...ownerFilter(access) } });
+  await audit(access.userId, `${cfg.model}.bulkDelete`, `${count} records`);
+  revalidatePath(`/${slug}`);
+  revalidatePath("/", "layout");
+  return { count };
 }
 
 // ---------- Activity ----------

@@ -29,7 +29,12 @@
     "zod": "^3.24.1",
     "bcryptjs": "^3.0.2",
     "otpauth": "^9.3.6",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "nodemailer": "^6.10.1",
+    "imapflow": "^1.0.190",
+    "mailparser": "^3.7.4",
+    "tsdav": "^2.1.5",
+    "ical.js": "^2.1.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
@@ -40,6 +45,8 @@
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "@types/qrcode": "^1.5.5"
+    "@types/qrcode": "^1.5.5",
+    "@types/nodemailer": "^6.4.17",
+    "@types/mailparser": "^3.4.6"
   }
 }

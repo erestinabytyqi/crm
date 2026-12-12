@@ -216,7 +216,7 @@ export function AddStepForm({ campaignId, nextNumber }: { campaignId: string; ne
       <label className={label}>
         Email
         <textarea name="body" required rows={8} placeholder={"Hi {firstName},\n\n…"} className={`${inputCls} h-auto py-2.5 font-normal`} />
-        <span className="text-xs font-normal text-gray-500">Use {"{firstName}"} and {"{company}"} to personalise. AI writing comes with the Gmail connection.</span>
+        <span className="text-xs font-normal text-gray-500">Use {"{firstName}"} and {"{company}"} to personalise. AI writing comes next.</span>
       </label>
       <Err s={state} />
       <div className="flex justify-end gap-2.5">

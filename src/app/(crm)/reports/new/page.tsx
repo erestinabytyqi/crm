@@ -6,7 +6,7 @@ export default function NewReportPage() {
   return (
     <>
       <PageHeader title="New report" />
-      <div className="max-w-[560px] rounded-xl border border-gray-200 bg-white p-6"><NewReportForm objects={REPORT_OBJECTS} /></div>
+      <div className="max-w-[640px] rounded-xl border border-gray-200 bg-white p-6"><NewReportForm objects={REPORT_OBJECTS} /></div>
     </>
   );
 }

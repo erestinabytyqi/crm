@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Modal } from "./Modal";
 import { CommentThread, type FeedComment } from "./CommentThread";
+import { ConfirmDelete } from "./ConfirmDelete";
+import { deleteActivity } from "@/lib/comment-actions";
 import { Chip, Icon, ICONS } from "./ui";
 
 export type FeedItem = {
@@ -31,6 +33,8 @@ type Props = {
   currentUserId: string;
   /** Open this activity straight away (from a notification link). */
   initialOpenId?: string;
+  /** Shows a Delete button on each opened activity (checked again on the server). */
+  canDelete?: boolean;
 };
 
 const FILTERS = [
@@ -62,7 +66,7 @@ function StatusChips({ i }: { i: FeedItem }) {
 }
 
 /** The list of activities. Click one to open it in full. */
-export function ActivityFeed({ items, recordHref, users, currentUserId, initialOpenId }: Props) {
+export function ActivityFeed({ items, recordHref, users, currentUserId, initialOpenId, canDelete = false }: Props) {
   const [filter, setFilter] = useState("ALL");
   const [openedId, setOpenedId] = useState<string | null>(initialOpenId && items.some((i) => i.id === initialOpenId) ? initialOpenId : null);
   const opened = items.find((i) => i.id === openedId) ?? null; // always the freshest data, e.g. after a new comment
@@ -123,6 +127,17 @@ export function ActivityFeed({ items, recordHref, users, currentUserId, initialO
       {opened && (
         <Modal title={TYPE_LABEL[opened.type]} width={640} onClose={() => setOpenedId(null)}>
           <ActivityDetail i={opened} />
+          {canDelete && (
+            <div className="mt-3 flex justify-end">
+              <ConfirmDelete
+                action={deleteActivity.bind(null, opened.id, recordHref)}
+                what={opened.subject}
+                label="Delete activity"
+                className="h-9 rounded-lg border border-gray-200 px-3 text-[13px] font-semibold text-gray-600 hover:border-red-200 hover:text-red-700"
+                onDone={() => setOpenedId(null)}
+              />
+            </div>
+          )}
           <div className="mt-4">
             <CommentThread activityId={opened.id} recordHref={recordHref} comments={opened.comments} users={users} currentUserId={currentUserId} />
           </div>

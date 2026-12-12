@@ -10,6 +10,7 @@ import { customFields, listRecords, listViews, statusCounts, type ViewFilter } f
 import { can, requireAccess } from "@/lib/permissions";
 import { NoAccess } from "@/components/NoAccess";
 import { TrackRecord } from "@/components/OpenRecords";
+import { deleteRecords } from "@/lib/actions";
 
 type Props = {
   params: Promise<{ object: string }>;
@@ -82,7 +83,11 @@ export default async function ListPage({ params, searchParams }: Props) {
         </div>
       )}
 
-      <DataTable columns={columns} rows={rows} empty={q ? `No ${cfg.label.toLowerCase()} match “${q}”.` : `No ${cfg.label.toLowerCase()} yet.`} />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        select={can(access, cfg.key, "delete") ? { id: cfg.slug, noun: cfg.singular.toLowerCase(), onDelete: deleteRecords.bind(null, cfg.slug) } : undefined}
+        empty={q ? `No ${cfg.label.toLowerCase()} match “${q}”.` : `No ${cfg.label.toLowerCase()} yet.`} />
       <p className="text-xs text-gray-500">
         {total} {total === 1 ? cfg.singular.toLowerCase() : cfg.label.toLowerCase()}
         {view ? ` in “${view.name}”` : ""}
