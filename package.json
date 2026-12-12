@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "prisma": "node --env-file=.env.local node_modules/prisma/build/index.js",
     "postinstall": "prisma generate",
-    "build:netlify": "prisma generate && prisma migrate deploy && next build"
+    "build:netlify": "prisma generate && prisma migrate deploy && next build",
+    "db:wipe": "node --env-file=.env.local --import tsx prisma/wipe-data.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
