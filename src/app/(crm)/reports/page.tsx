@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { TrackRecord } from "@/components/OpenRecords";
 import { DataTable } from "@/components/DataTable";
+import { ReportsTabs } from "@/components/ReportsTabs";
 import { Chip, LinkButton, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { ago } from "@/lib/format";
@@ -32,9 +34,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      <TrackRecord href="/reports" label="Reports" kind="List" />
       <PageHeader title="Reports" subtitle="Build your own reports on leads, accounts, contacts and opportunities, with related records. Everyone only sees the records they're allowed to.">
         <LinkButton href="/reports/new" primary scroll={false}>+ New report</LinkButton>
       </PageHeader>
+      <ReportsTabs />
       <div className="flex flex-wrap items-start gap-5">
         <nav aria-label="Report folders" className="flex max-w-[240px] flex-[1_1_200px] flex-col gap-0.5">
           <div className="px-3 pb-1.5 text-xs font-semibold text-gray-500">Folders</div>

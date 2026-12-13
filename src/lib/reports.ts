@@ -423,6 +423,13 @@ export async function runReportDef(access: Access, def: ReportDef, opts: { previ
   const defaults = cfg.columns
     .map((c) => (c.key === "name" && (object === "LEAD" || object === "CONTACT") ? "fullName" : c.key === "account" ? "accountId" : c.key))
     .filter((k) => byKey.has(k));
+  // With a related list, show its key fields too, so each row says what it is about
+  const CHILD_DEFAULTS: Record<string, string[]> = {
+    activities: ["activities.occurredAt", "activities.type", "activities.subject", "activities.direction"],
+    contacts: ["contacts.fullName", "contacts.email", "contacts.title"],
+    opportunities: ["opportunities.name", "opportunities.stage", "opportunities.amount"],
+  };
+  if (childRel) defaults.splice(Math.min(defaults.length, 2), 0, ...(CHILD_DEFAULTS[childRel.rel] ?? []).filter((k) => byKey.has(k)));
   const picked = def.columns.filter((k) => byKey.has(k));
   const keys = (picked.length ? picked : defaults).slice(0, 30);
   const columns = keys.map((k) => ({ key: k, label: byKey.get(k)!.label, type: byKey.get(k)!.type }));

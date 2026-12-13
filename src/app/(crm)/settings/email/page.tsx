@@ -1,5 +1,6 @@
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { CalendarSyncButton, ConnectMailboxForm, SyncButton } from "@/components/MailForms";
+import { MailImport } from "@/components/MailImport";
 import { ModalButton } from "@/components/Modal";
 import { Card, Chip, btnPrimary, btnSecondary } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -42,6 +43,11 @@ export default async function EmailSettingsPage() {
             {mine?.lastError && <div className="mt-1 text-[13px] text-red-700">{mine.lastError}</div>}
           </div>
           {mine && <SyncButton />}
+          {mine && (
+            <ModalButton label="Import contacts & emails" title="Import from Spacemail" width={860} className={btnSecondary}>
+              <MailImport />
+            </ModalButton>
+          )}
           <ModalButton label={mine ? "Change" : "Connect Spacemail"} title="Connect Spacemail" width={520} className={mine ? btnSecondary : btnPrimary}>
             <ConnectMailboxForm defaults={defaults} />
           </ModalButton>

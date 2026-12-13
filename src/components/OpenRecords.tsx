@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 type OpenRecord = { href: string; label: string; kind: string };
 const KEY = "crm.openRecords";
 const EVENT = "crm:open-records";
-const MAX = 10;
+const MAX = 12;
 
 function read(): OpenRecord[] {
   try {
@@ -31,7 +31,7 @@ function write(list: OpenRecord[]) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Put this on a record page to add it to the Open records row. */
+/** Put this on a page or record to add it to the open tabs row. */
 export function TrackRecord(rec: OpenRecord) {
   useEffect(() => {
     const list = read();
@@ -56,7 +56,9 @@ export function OpenRecordsBar() {
   const router = useRouter();
   // Record tabs match on the path; list-view tabs (with ?view=…) match on path + view.
   const view = search.get("view");
-  const isActive = (href: string) => (href.includes("?") ? href === `${path}?view=${view}` : href === path);
+  // A page tab (e.g. /contacts) is active unless a saved-view tab of the same page is the one open.
+  const isActive = (href: string) =>
+    href.includes("?") ? href === `${path}?view=${view}` : href === path && !(view && list.some((r) => r.href === `${path}?view=${view}`));
 
   useEffect(() => {
     const sync = () => setList(read());
@@ -79,8 +81,8 @@ export function OpenRecordsBar() {
 
   return (
     <div className="border-b border-gray-200 bg-[#f1f2f5]">
-      <div className="flex w-full items-end gap-1 overflow-x-auto px-4 pt-2 sm:px-6 lg:px-9" aria-label="Open records">
-        <span className="whitespace-nowrap pr-3 pb-3 text-xs font-semibold text-gray-500">Open records</span>
+      <div className="flex w-full items-end gap-1 overflow-x-auto px-4 pt-2 sm:px-6 lg:px-9" aria-label="Open tabs">
+        <span className="whitespace-nowrap pr-3 pb-3 text-xs font-semibold text-gray-500">Open tabs</span>
         {list.map((r) => {
           const active = isActive(r.href);
           return (

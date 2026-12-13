@@ -13,7 +13,8 @@
     "prisma": "node --env-file=.env.local node_modules/prisma/build/index.js",
     "postinstall": "prisma generate",
     "build:netlify": "prisma generate && prisma migrate deploy && next build",
-    "db:wipe": "node --env-file=.env.local --import tsx prisma/wipe-data.ts"
+    "db:wipe": "node --env-file=.env.local --import tsx prisma/wipe-data.ts",
+    "db:fix-import": "node --env-file=.env.local --import tsx prisma/fix-import-accounts.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

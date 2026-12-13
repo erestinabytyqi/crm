@@ -162,10 +162,10 @@ async function markBounced(m: Match) {
 const clip = (s: string | undefined | null, n: number) => (s ? (s.length > n ? `${s.slice(0, n - 1)}…` : s) : null);
 
 /** One message → maybe one activity. Returns true when something was logged. */
-async function handleMessage(own: string, folder: "inbox" | "sent", msg: FetchMessageObject): Promise<boolean> {
+export async function handleMessage(own: string, folder: "inbox" | "sent", msg: FetchMessageObject): Promise<boolean> {
   if (!msg.source) return false;
   const p = await simpleParser(msg.source);
-  const when = p.date ?? msg.internalDate ?? new Date();
+  const when = new Date(p.date ?? msg.internalDate ?? Date.now()); // the server may give the date as text
   const messageId = p.messageId ?? `${folder}-${msg.uid}-${own}`;
   const from = addresses(p.from);
   const to = [...addresses(p.to), ...addresses(p.cc)];
@@ -279,4 +279,159 @@ export async function syncMailbox(conn: MailboxConnection, budgetMs = 6_000) {
   } finally {
     await client.logout().catch(() => {});
   }
+}
+
+// ---------- Import: find people in the mailbox, then log their emails ----------
+
+const PUBLIC_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "yahoo.de", "icloud.com", "me.com", "aol.com",
+  "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "t-online.de", "proton.me", "protonmail.com", "yandex.com", "mail.ru", "hotmail.de", "outlook.de",
+]);
+const NO_REPLY = /^(no-?reply|do-?not-?reply|donotreply|notifications?|mailer-daemon|postmaster|bounce|newsletter|news|info@.*\.(?:mail|news)|alerts?|updates?|support-noreply)/i;
+export const isPublicDomain = (d: string) => PUBLIC_DOMAINS.has(d.toLowerCase());
+
+export type FoundPerson = {
+  email: string;
+  name: string;
+  domain: string;
+  received: number;
+  sent: number;
+  last: string;
+  automated: boolean; // newsletters, notifications, no-reply senders
+  colleague: boolean; // same company domain as you
+  existing: "contact" | "lead" | null;
+};
+
+type Env = { uid: number; envelope?: { date?: Date; from?: { name?: string; address?: string }[]; to?: { name?: string; address?: string }[]; cc?: { name?: string; address?: string }[] }; headers?: Buffer };
+
+/** Lists everyone you emailed with since a date (from the inbox and Sent), using only the message headers. */
+export async function scanMailbox(conn: MailboxConnection, since: Date, maxPerFolder = 4000): Promise<{ people: FoundPerson[]; messages: number }> {
+  const c = configOf(conn);
+  const own = c.email.toLowerCase();
+  const ownDomain = own.split("@")[1] ?? "";
+  const map = new Map<string, FoundPerson>();
+  let messages = 0;
+  const client = imap(c);
+  await client.connect();
+  try {
+    const sentPath = await findSentFolder(client);
+    for (const [path, kind] of [["INBOX", "inbox"], ...(sentPath ? [[sentPath, "sent"]] : [])] as [string, "inbox" | "sent"][]) {
+      const lock = await client.getMailboxLock(path);
+      try {
+        const uids = (((await client.search({ since }, { uid: true })) || []) as number[]).sort((a, b) => a - b).slice(-maxPerFolder);
+        if (!uids.length) continue;
+        for await (const m of client.fetch(uids.join(","), { uid: true, envelope: true, headers: ["list-unsubscribe", "list-id", "precedence", "auto-submitted"] }, { uid: true }) as unknown as AsyncIterable<Env>) {
+          messages++;
+          const head = m.headers ? m.headers.toString("utf8").toLowerCase() : "";
+          const bulk = /list-unsubscribe|list-id|precedence:\s*(bulk|list|junk)|auto-submitted:\s*auto/.test(head);
+          const when = m.envelope?.date ? new Date(m.envelope.date) : new Date(0);
+          const people = kind === "inbox" ? m.envelope?.from ?? [] : [...(m.envelope?.to ?? []), ...(m.envelope?.cc ?? [])];
+          for (const p of people) {
+            const email = p.address?.toLowerCase().trim();
+            if (!email || email === own || !email.includes("@")) continue;
+            const domain = email.split("@")[1];
+            const cur = map.get(email) ?? {
+              email,
+              name: "",
+              domain,
+              received: 0,
+              sent: 0,
+              last: new Date(0).toISOString(),
+              automated: false,
+              colleague: domain === ownDomain,
+              existing: null,
+            };
+            if (p.name && !cur.name) cur.name = p.name.replace(/^["']|["']$/g, "").trim();
+            if (kind === "inbox") cur.received++;
+            else cur.sent++;
+            if (kind === "inbox" && (bulk || NO_REPLY.test(email) || BOUNCE_FROM.test(email))) cur.automated = true;
+            if (when.toISOString() > cur.last) cur.last = when.toISOString();
+            map.set(email, cur);
+          }
+        }
+      } finally {
+        lock.release();
+      }
+    }
+  } finally {
+    await client.logout().catch(() => {});
+  }
+  // Someone you wrote to yourself is a real person, even if their company sends newsletters too.
+  const people = [...map.values()].map((p) => ({ ...p, automated: p.automated && p.sent === 0 }));
+  const emails = people.map((p) => p.email);
+  const [contacts, leads] = await Promise.all([
+    db.contact.findMany({ where: { email: { in: emails, mode: "insensitive" } }, select: { email: true } }),
+    db.lead.findMany({ where: { email: { in: emails, mode: "insensitive" } }, select: { email: true } }),
+  ]);
+  const isContact = new Set(contacts.map((x) => x.email?.toLowerCase()));
+  const isLead = new Set(leads.map((x) => x.email?.toLowerCase()));
+  for (const p of people) p.existing = isContact.has(p.email) ? "contact" : isLead.has(p.email) ? "lead" : null;
+  people.sort((a, b) => b.sent - a.sent || b.received + b.sent - (a.received + a.sent));
+  return { people: people.slice(0, 1000), messages };
+}
+
+export type ImportCursor = { folder: "inbox" | "sent"; after: number };
+
+/** Logs emails with your contacts and leads since a date, a few seconds at a time. Call again with the cursor until done. */
+export async function importBatch(conn: MailboxConnection, since: Date, cursor: ImportCursor, budgetMs = 6_000) {
+  const deadline = Date.now() + budgetMs;
+  const c = configOf(conn);
+  const own = c.email.toLowerCase();
+  const [contacts, leads] = await Promise.all([
+    db.contact.findMany({ where: { email: { not: null } }, select: { email: true } }),
+    db.lead.findMany({ where: { email: { not: null }, status: { not: "CONVERTED" } }, select: { email: true } }),
+  ]);
+  const known = new Set([...contacts, ...leads].map((x) => x.email!.toLowerCase()));
+  let logged = 0;
+  let checked = 0;
+  let cur = { ...cursor };
+  let total = 0;
+  let position = 0;
+  const client = imap(c);
+  await client.connect();
+  try {
+    const sentPath = await findSentFolder(client);
+    while (Date.now() < deadline) {
+      const path = cur.folder === "inbox" ? "INBOX" : sentPath;
+      if (!path) return { cursor: cur, done: true, logged, checked, total, position };
+      const lock = await client.getMailboxLock(path);
+      let finishedFolder = false;
+      try {
+        const uids = (((await client.search({ since }, { uid: true })) || []) as number[]).sort((a, b) => a - b);
+        total = uids.length;
+        const todo = uids.filter((u) => u > cur.after);
+        position = total - todo.length;
+        if (!todo.length) finishedFolder = true;
+        for (let i = 0; i < todo.length && Date.now() < deadline; i += 100) {
+          const chunk = todo.slice(i, i + 100);
+          const relevant: number[] = [];
+          for await (const m of client.fetch(chunk.join(","), { uid: true, envelope: true }, { uid: true }) as unknown as AsyncIterable<Env>) {
+            const addrs = [...(m.envelope?.from ?? []), ...(m.envelope?.to ?? []), ...(m.envelope?.cc ?? [])].map((a) => a.address?.toLowerCase()).filter(Boolean) as string[];
+            const isBounce = BOUNCE_FROM.test((m.envelope?.from ?? []).map((a) => `${a.name} ${a.address}`).join(" "));
+            if (isBounce || addrs.some((a) => a !== own && known.has(a))) relevant.push(m.uid);
+          }
+          for (const uid of chunk) {
+            if (Date.now() > deadline) break;
+            if (relevant.includes(uid)) {
+              const msg = await client.fetchOne(String(uid), { uid: true, source: true, internalDate: true }, { uid: true });
+              if (msg && (await handleMessage(own, cur.folder, msg))) logged++;
+            }
+            checked++;
+            cur = { ...cur, after: uid };
+            position++;
+          }
+          if (i + 100 >= todo.length && cur.after >= todo[todo.length - 1]) finishedFolder = true;
+        }
+      } finally {
+        lock.release();
+      }
+      if (finishedFolder) {
+        if (cur.folder === "inbox") cur = { folder: "sent", after: 0 };
+        else return { cursor: cur, done: true, logged, checked, total, position };
+      }
+    }
+  } finally {
+    await client.logout().catch(() => {});
+  }
+  return { cursor: cur, done: false, logged, checked, total, position };
 }

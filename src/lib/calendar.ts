@@ -108,7 +108,7 @@ function fold(line: string) {
 }
 
 export function buildIcs(e: CalendarEvent, opts: { method?: "REQUEST" | "CANCEL"; organizer?: { email: string; name?: string | null } } = {}) {
-  const attendees = (Array.isArray(e.attendees) ? e.attendees : []) as Attendee[];
+  const attendees = (Array.isArray(e.attendees) ? e.attendees : []) as unknown as Attendee[];
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -349,7 +349,7 @@ export async function loadEvents(access: Access, from: Date, to: Date) {
     allDay: e.allDay,
     location: e.location,
     description: e.description,
-    attendees: (Array.isArray(e.attendees) ? e.attendees : []) as Attendee[],
+    attendees: (Array.isArray(e.attendees) ? e.attendees : []) as unknown as Attendee[],
     invited: Boolean(e.invitedAt),
     recurring: e.recurring,
     synced: Boolean(e.caldavHref),

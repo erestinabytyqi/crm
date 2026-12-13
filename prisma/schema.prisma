@@ -378,11 +378,15 @@ model Report {
 }
 
 model Dashboard {
-  id        String   @id @default(cuid())
-  name      String
-  widgets   Json     @default("[]") // [{ reportId?, kind, x, y, w, h }]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  widgets     Json     @default("[]") // [{ id, reportId, display: "chart"|"metric"|"table", chart?, size: "s"|"m"|"l"|"xl", title? }]
+  shared      Boolean  @default(false) // visible to everyone (data still filtered by each person's access)
+  ownerId     String?
+  owner       User?    @relation("DashboardOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // ---------- Connections (phase 2: Gmail / Outlook / Calendar sync) ----------
@@ -497,6 +501,7 @@ model User {
   opportunities Opportunity[] @relation("OpportunityOwner")
 
   events        CalendarEvent[] @relation("EventOwner")
+  dashboards    Dashboard[]     @relation("DashboardOwner")
   mailbox       MailboxConnection?
 
   @@index([roleId])

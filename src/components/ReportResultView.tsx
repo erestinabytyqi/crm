@@ -59,7 +59,7 @@ export function ReportResultView({
       {result.groups && chart !== "table" && (
         <section className="animate-in flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-5" aria-label="Chart">
           <h2 className="text-base font-semibold">
-            {measure} by {groupLabel?.toLowerCase()}
+            {measure} by {groupLabel}
           </h2>
           <ReportChart kind={chart} data={points} measure={measure} currency={currency} />
         </section>

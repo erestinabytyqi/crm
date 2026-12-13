@@ -1,4 +1,5 @@
 import { CalendarView } from "@/components/Calendar";
+import { TrackRecord } from "@/components/OpenRecords";
 import { PageHeader } from "@/components/ui";
 import { loadEvents, resolveRecord } from "@/lib/calendar";
 import { db } from "@/lib/db";
@@ -23,6 +24,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      <TrackRecord href="/calendar" label="Calendar" kind="App" />
       <PageHeader title="Calendar" subtitle="Meetings, calls and follow-ups. Drag to move, drag the bottom edge to change the length, click an empty slot to add one." />
       <CalendarView
         events={events}

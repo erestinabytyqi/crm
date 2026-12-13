@@ -11,7 +11,7 @@ const NAV = [
   { label: "Opportunities", href: "/opportunities", also: ["/pipeline"] },
   { label: "AI campaigns", href: "/campaigns", also: ["/lists"] },
   { label: "Calendar", href: "/calendar" },
-  { label: "Reports", href: "/reports" },
+  { label: "Reports", href: "/reports", also: ["/dashboards"] },
 ];
 
 export function NavLinks() {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TrackRecord } from "@/components/OpenRecords";
 import { DataTable } from "@/components/DataTable";
 import { MarketingTabs } from "@/components/MarketingTabs";
 import { NoAccess } from "@/components/NoAccess";
@@ -38,6 +39,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <TrackRecord href="/lists" label="Marketing lists" kind="List" />
       <PageHeader title="AI campaigns" subtitle="Group contacts or leads into lists, then use the lists as a campaign's audience.">
         {can(access, "CAMPAIGN", "create") && <LinkButton href="/lists/new" primary scroll={false}>+ New list</LinkButton>}
       </PageHeader>

@@ -1,4 +1,5 @@
 import { PageHeader, LinkButton } from "@/components/ui";
+import { TrackRecord } from "@/components/OpenRecords";
 import { PipelineBoard, type BoardCard } from "@/components/PipelineBoard";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
@@ -23,6 +24,7 @@ export default async function PipelinePage() {
 
   return (
     <>
+      <TrackRecord href="/pipeline" label="Pipeline" kind="Board" />
       <PageHeader title="Opportunities" subtitle={`${open.length} open opportunities worth ${money(open.reduce((s, c) => s + c.amount, 0))}. Drag a card to move it to another stage.`}>
         <LinkButton href="/opportunities">List view</LinkButton>
         <LinkButton href="/opportunities/new" primary scroll={false}>+ New opportunity</LinkButton>

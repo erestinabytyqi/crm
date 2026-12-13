@@ -42,7 +42,7 @@ async function afterChange(userId: string, event: CalendarEvent, invite: "REQUES
       notes.push("Couldn't save it to your Spacemail calendar.");
     }
   }
-  const attendees = (Array.isArray(event.attendees) ? event.attendees : []) as Attendee[];
+  const attendees = (Array.isArray(event.attendees) ? event.attendees : []) as unknown as Attendee[];
   if (invite && attendees.length) {
     try {
       const c = configOf(conn);

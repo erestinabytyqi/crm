@@ -64,9 +64,10 @@ export default async function ListPage({ params, searchParams }: Props) {
   return (
     <>
       {/* A saved list view opens as its own tab in the Open records row. */}
-      {view && <TrackRecord href={`/${cfg.slug}?view=${view.id}`} label={view.name} kind={`${cfg.label} list`} />}
+      {view ? <TrackRecord href={`/${cfg.slug}?view=${view.id}`} label={view.name} kind={`${cfg.label} list`} /> : <TrackRecord href={`/${cfg.slug}`} label={cfg.label} kind="List" />}
       <PageHeader title={view ? view.name : cfg.label} subtitle={view ? `${cfg.label} · saved list view` : cfg.subtitle}>
         {cfg.slug === "opportunities" && <LinkButton href="/pipeline">Board view</LinkButton>}
+        {cfg.slug === "contacts" && <LinkButton href="/settings/email">Import from email</LinkButton>}
         {can(access, cfg.key, "create") && (
           <LinkButton href={`/${cfg.slug}/new`} primary scroll={false}>
             + New {cfg.singular.toLowerCase()}

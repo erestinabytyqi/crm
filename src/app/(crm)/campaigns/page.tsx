@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TrackRecord } from "@/components/OpenRecords";
 import { DataTable } from "@/components/DataTable";
 import { MarketingTabs } from "@/components/MarketingTabs";
 import { NoAccess } from "@/components/NoAccess";
@@ -51,6 +52,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
+      <TrackRecord href="/campaigns" label="Campaigns" kind="List" />
       <PageHeader title="AI campaigns" subtitle="Email campaigns to your contact and lead lists. Campaign sending comes next; one-to-one emails already go out from your mailbox.">
         {can(access, "CAMPAIGN", "create") && <LinkButton href="/campaigns/new" primary scroll={false}>+ New campaign</LinkButton>}
       </PageHeader>
